@@ -1,9 +1,0 @@
-{
-  "appId": "uz.bekai.admin",
-  "appName": "BEK AI Admin",
-  "webDir": "dist",
-  "server": {
-    "androidScheme": "https"
-  }
-}
-
