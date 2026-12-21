@@ -43,8 +43,21 @@ function App() {
   useEffect(() => {
     if (!authed) return;
     loadPendingCount();
-    const interval = setInterval(loadPendingCount, 30000);
-    return () => clearInterval(interval);
+
+    const channel = supabase
+      .channel('admin-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'payments' }, () => {
+        loadPendingCount();
+        setRefreshKey((k) => k + 1);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, () => {
+        setRefreshKey((k) => k + 1);
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [authed, loadPendingCount]);
 
   if (!authed) {
