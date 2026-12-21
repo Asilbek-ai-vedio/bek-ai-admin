@@ -1,4 +1,4 @@
-import { BarChart3, CreditCard, Users, Video, MessageSquare } from 'lucide-react';
+import { BarChart3, CreditCard, Users, Video, LayoutGrid } from 'lucide-react';
 
 export type TabKey = 'stats' | 'payments' | 'members' | 'videos' | 'message';
 
@@ -13,7 +13,7 @@ const tabs: { key: TabKey; label: string; icon: typeof BarChart3 }[] = [
   { key: 'payments', label: 'Toʻlovlar', icon: CreditCard },
   { key: 'members', label: 'Aʼzolar', icon: Users },
   { key: 'videos', label: 'Videolar', icon: Video },
-  { key: 'message', label: 'Xabar', icon: MessageSquare },
+  { key: 'message', label: 'Panellar', icon: LayoutGrid },
 ];
 
 export default function BottomNav({ active, onChange, pendingCount }: BottomNavProps) {
