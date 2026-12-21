@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Users, Search, Plus, Minus, Ban, MessageSquare, Loader2, RefreshCw, UserCircle2, Coins } from 'lucide-react';
+import { Users, Search, Plus, Minus, Ban, Loader2, RefreshCw, UserCircle2, Coins } from 'lucide-react';
 import Modal from '@/components/Modal';
 import { supabase, formatDate, UserRow } from '@/lib/supabase';
 
@@ -9,22 +9,20 @@ interface MembersPageProps {
   onToast: (type: 'success' | 'error', text: string) => void;
 }
 
+type ExtUser = UserRow & { is_vip?: boolean };
+
 export default function MembersPage({ refreshKey, onDataChanged, onToast }: MembersPageProps) {
-  const [users, setUsers] = useState<UserRow[]>([]);
+  const [users, setUsers] = useState<ExtUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [creditUser, setCreditUser] = useState<UserRow | null>(null);
+  const [creditUser, setCreditUser] = useState<ExtUser | null>(null);
   const [creditAmount, setCreditAmount] = useState('');
-  const [messageUser, setMessageUser] = useState<UserRow | null>(null);
-  const [msgTitle, setMsgTitle] = useState('');
-  const [msgText, setMsgText] = useState('');
-  const [sending, setSending] = useState(false);
 
   const load = async () => {
     setLoading(true);
     const { data, error } = await supabase.from('users').select('*').order('created_at', { ascending: false }).range(0, 999);
-    if (!error && data) setUsers(data as UserRow[]);
+    if (!error && data) setUsers(data as ExtUser[]);
     else if (error) onToast('error', 'Aʼzolarni yuklashda xatolik.');
     setLoading(false);
   };
@@ -61,7 +59,7 @@ export default function MembersPage({ refreshKey, onDataChanged, onToast }: Memb
     }
   };
 
-  const toggleBlock = async (user: UserRow) => {
+  const toggleBlock = async (user: ExtUser) => {
     const blocking = !user.is_blocked;
     if (!window.confirm(blocking ? 'Bloklaysizmi?' : 'Blokni ochasizmi?')) return;
     setBusyId(user.id);
@@ -75,31 +73,6 @@ export default function MembersPage({ refreshKey, onDataChanged, onToast }: Memb
       onToast('error', 'Xatolik.');
     } finally {
       setBusyId(null);
-    }
-  };
-
-  const sendPersonalMessage = async () => {
-    if (!messageUser || !msgTitle.trim() || !msgText.trim()) {
-      onToast('error', 'Sarlavha va matnni kiriting.');
-      return;
-    }
-    setSending(true);
-    try {
-      const { error } = await supabase.from('notifications').insert({
-        title: msgTitle.trim(),
-        message: msgText.trim(),
-        user_email: messageUser.email,
-        is_all: false,
-      });
-      if (error) throw error;
-      onToast('success', 'Shaxsiy xabar yuborildi.');
-      setMessageUser(null);
-      setMsgTitle('');
-      setMsgText('');
-    } catch {
-      onToast('error', 'Xatolik.');
-    } finally {
-      setSending(false);
     }
   };
 
@@ -137,7 +110,11 @@ export default function MembersPage({ refreshKey, onDataChanged, onToast }: Memb
                   <UserCircle2 className="w-6 h-6 text-blue-400" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-white font-medium truncate">{u.full_name || 'Ism yoʻq'} {u.is_blocked && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400">BLOK</span>}</p>
+                  <p className="text-white font-medium truncate">
+                    {u.full_name || 'Ism yoʻq'}{' '}
+                    {u.is_vip && <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300">VIP</span>}{' '}
+                    {u.is_blocked && <span className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/20 text-red-400">BLOK</span>}
+                  </p>
                   <p className="text-slate-400 text-xs truncate">{u.email}</p>
                   <p className="text-slate-500 text-[11px]">{formatDate(u.created_at)}</p>
                 </div>
@@ -148,13 +125,10 @@ export default function MembersPage({ refreshKey, onDataChanged, onToast }: Memb
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => { setCreditUser(u); setCreditAmount(''); }} disabled={busyId === u.id} className="flex items-center gap-1.5 text-xs font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-lg">
-                  <Coins className="w-3.5 h-3.5" /> Tanga (+/-)
+                  {busyId === u.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Coins className="w-3.5 h-3.5" />} Tanga (+/-)
                 </button>
-                <button onClick={() => toggleBlock(u)} disabled={busyId === u.id} className="flex items-center gap-1 text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded-lg">
-                  <Ban className="w-3.5 h-3.5" /> {u.is_blocked ? 'Ochish' : 'Blok'}
-                </button>
-                <button onClick={() => setMessageUser(u)} className="ml-auto flex items-center gap-1 text-xs font-semibold text-sky-400 bg-sky-500/10 border border-sky-500/30 px-3 py-1.5 rounded-lg">
-                  <MessageSquare className="w-3.5 h-3.5" /> Xabar
+                <button onClick={() => toggleBlock(u)} disabled={busyId === u.id} className="ml-auto flex items-center gap-1 text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded-lg">
+                  <Ban className="w-3.5 h-3.5" /> {u.is_blocked ? 'Blokdan ochish' : 'Bloklash'}
                 </button>
               </div>
             </div>
@@ -170,16 +144,6 @@ export default function MembersPage({ refreshKey, onDataChanged, onToast }: Memb
             <button onClick={() => applyCreditChange('add')} className="flex items-center justify-center gap-1 bg-emerald-600 text-white font-semibold py-3 rounded-xl"><Plus className="w-4 h-4" /> Qoʻshish</button>
             <button onClick={() => applyCreditChange('sub')} className="flex items-center justify-center gap-1 bg-red-600 text-white font-semibold py-3 rounded-xl"><Minus className="w-4 h-4" /> Kamaytirish</button>
           </div>
-        </div>
-      </Modal>
-
-      <Modal open={!!messageUser} onClose={() => setMessageUser(null)} title={`Xabar: ${messageUser?.full_name || ''}`}>
-        <div className="space-y-3">
-          <input type="text" value={msgTitle} onChange={(e) => setMsgTitle(e.target.value)} placeholder="Sarlavha" className="w-full bg-[#0A0E17] border border-white/10 rounded-xl py-2.5 px-3.5 text-white text-sm outline-none" />
-          <textarea value={msgText} onChange={(e) => setMsgText(e.target.value)} placeholder="Xabar matni..." rows={3} className="w-full bg-[#0A0E17] border border-white/10 rounded-xl py-2.5 px-3.5 text-white text-sm outline-none resize-none" />
-          <button onClick={sendPersonalMessage} disabled={sending} className="w-full flex items-center justify-center gap-2 bg-blue-600 text-white font-semibold py-3 rounded-xl">
-            {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageSquare className="w-4 h-4" />} Yuborish
-          </button>
         </div>
       </Modal>
     </div>
