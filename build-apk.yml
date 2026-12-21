@@ -1,0 +1,53 @@
+name: Build Admin APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install and Build Web
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Add Android, Set Icon and Build APK
+        run: |
+          npx cap add android
+          npx cap sync android
+          if [ -f "icon.png" ]; then
+            python3 -m pip install pillow --quiet
+            python3 -c "from PIL import Image; img = Image.open('icon.png').convert('RGBA').resize((512, 512)); img.save('real_icon.png', 'PNG')"
+            rm -rf android/app/src/main/res/mipmap-anydpi-v26
+            for dir in android/app/src/main/res/mipmap-*; do
+              cp -f real_icon.png "$dir/ic_launcher.png"
+              cp -f real_icon.png "$dir/ic_launcher_round.png"
+              cp -f real_icon.png "$dir/ic_launcher_foreground.png"
+            done
+          fi
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload BEK-AI-Admin.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: BEK-AI-Admin-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          
